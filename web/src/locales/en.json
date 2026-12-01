@@ -1,7 +1,4 @@
 {
-  "app": {
-    "name": "DeNoise"
-  },
   "nav": {
     "views": "Views",
     "teams": "Teams",
@@ -57,7 +54,7 @@
     "tooShort": "At least 12 characters",
     "ssoWith": "Sign in with {{name}}",
     "or": "or",
-    "ssoFailed": "Single sign-on did not complete. Try again; if it keeps failing, ask an administrator to check your access to DeNoise.",
+    "ssoFailed": "Single sign-on did not complete. Try again; if it keeps failing, ask an administrator to check your access to {{product}}.",
     "breakGlass": "Break-glass sign-in",
     "breakGlassHint": "Password sign-in is reserved for emergency and service accounts.",
     "breakGlassTitle": "Break-glass sign-in: emergency and service accounts only."
@@ -171,7 +168,7 @@
     "create": "Create heartbeat",
     "search": "Search heartbeats",
     "empty": "No heartbeats registered.",
-    "emptyDetail": "Register one to have DeNoise notice when a scheduled job stops running.",
+    "emptyDetail": "Register one to have {{product}} notice when a scheduled job stops running.",
     "emptyFiltered": "No heartbeats match these filters.",
     "columns": {
       "name": "Name",
@@ -294,7 +291,7 @@
       "replaceHeaders": "Replace the stored headers",
       "headersSet": "Headers are set; values are hidden. Tick the box to replace them all.",
       "template": "Body template",
-      "templateDefault": "DeNoise model, no template",
+      "templateDefault": "{{product}} model, no template",
       "rotateSecret": "Rotate the signing secret",
       "secretSet": "— a secret is set; rotating shows the new one once",
       "noSecret": "— no secret yet",
@@ -307,7 +304,7 @@
       "firstPair": "The first destination is created together with its fallback: every destination needs one that is not itself.",
       "fallbackName": "Fallback name",
       "fallbackUrl": "Fallback URL",
-      "fallbackHint": "A webhook that receives the plain DeNoise model when this destination fails permanently.",
+      "fallbackHint": "A webhook that receives the plain {{product}} model when this destination fails permanently.",
       "active": "Active (inactive destinations fail permanently to their fallback)",
       "previewHint": "What this destination sends for the selected sample. Manage templates under"
     }
@@ -322,7 +319,7 @@
     "active": "active",
     "inactive": "inactive",
     "builtin": "built-in",
-    "genericNote": "the DeNoise model itself",
+    "genericNote": "the {{product}} model itself",
     "versions": "Versions",
     "compareWith": "Compare with",
     "diffLabel": "Changes from v{{from}} to v{{to}}",
@@ -441,7 +438,7 @@
       "managed_canary": "Managed canary rule",
       "managed_canaryHint": "A rule named denoise-canary-* that always fires through the same action group; proves evaluation and delivery.",
       "registered_heartbeat": "Bound registered heartbeat",
-      "registered_heartbeatHint": "A heartbeat registered in DeNoise whose misses degrade this source's coverage.",
+      "registered_heartbeatHint": "A heartbeat registered in {{product}} whose misses degrade this source's coverage.",
       "api_probe": "API probe (supporting)",
       "api_probeHint": "Periodic reachability check of the Atlas Admin API; a failure degrades coverage, success never raises it."
     },

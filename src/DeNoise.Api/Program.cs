@@ -151,6 +151,7 @@ app.UseAuthorization();
 app.MapDeNoiseHealth();
 app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
 app.MapAuth();
+app.MapBranding();
 app.MapMeAndUsers();
 app.MapEpisodes();
 app.MapConfig();

@@ -134,7 +134,7 @@ public sealed class ChannelTests : IAsyncLifetime
     {
         using var sink = new SmtpSink();
         var options = Options.Create(new SmtpOptions { Host = "127.0.0.1", Port = sink.Port, Security = "None", From = "hub@example.test", MessageIdDomain = "hub.test" });
-        var channel = new SmtpEmailChannel(options, NullLogger<SmtpEmailChannel>.Instance);
+        var channel = new SmtpEmailChannel(options, Options.Create(new DeNoise.Application.Branding.BrandingOptions()), NullLogger<SmtpEmailChannel>.Instance);
         var destination = new Destination { DestinationId = Guid.NewGuid(), Name = "mail", ChannelType = ChannelTypes.SmtpEmail, FallbackDestinationId = Guid.NewGuid(), EmailTo = ["ops@example.test"], Timeout = TimeSpan.FromSeconds(10) };
         var episodeId = Guid.NewGuid();
         var message = new OutboxMessage { OutboxId = Guid.NewGuid(), EpisodeId = episodeId, Type = NotificationTypes.EpisodeClosed, DestinationId = destination.DestinationId, Payload = "{}", CreatedAt = DateTimeOffset.UtcNow, NotBefore = DateTimeOffset.UtcNow };
@@ -150,6 +150,29 @@ public sealed class ChannelTests : IAsyncLifetime
         mail.Should().Contain("Content-Type: text/plain").And.NotContain("text/html");
         mail.Should().Contain("Closure: source_resolved (evidence: source)");
         mail.Should().Contain("RCPT TO:<ops@example.test>");
+    }
+
+    [Theory]
+    [InlineData("hub@example.test", "From: Acme Ops <hub@example.test>")]
+    [InlineData("Alerts <hub@example.test>", "From: Alerts <hub@example.test>")]
+    public async Task Smtp_channel_uses_the_branded_product_name_in_subject_body_and_sender(string from, string expectedFrom)
+    {
+        using var sink = new SmtpSink();
+        var options = Options.Create(new SmtpOptions { Host = "127.0.0.1", Port = sink.Port, Security = "None", From = from, MessageIdDomain = "hub.test" });
+        var branding = Options.Create(new DeNoise.Application.Branding.BrandingOptions { ProductName = "  Acme Ops " });
+        var channel = new SmtpEmailChannel(options, branding, NullLogger<SmtpEmailChannel>.Instance);
+        var destination = new Destination { DestinationId = Guid.NewGuid(), Name = "mail", ChannelType = ChannelTypes.SmtpEmail, FallbackDestinationId = Guid.NewGuid(), EmailTo = ["ops@example.test"], Timeout = TimeSpan.FromSeconds(10) };
+        var message = new OutboxMessage { OutboxId = Guid.NewGuid(), EpisodeId = Guid.NewGuid(), Type = NotificationTypes.EpisodeOpened, DestinationId = destination.DestinationId, Payload = "{}", CreatedAt = DateTimeOffset.UtcNow, NotBefore = DateTimeOffset.UtcNow };
+        var body = """{"event":"episode.opened","episode":{"severity":"high","summary":"Queue backlog","url":"https://hub/episodes/2"}}""";
+
+        var result = await channel.SendAsync(new ResolvedDestination(destination, null, new Dictionary<string, string>(), null), message, body, CancellationToken.None);
+
+        result.Outcome.Should().Be(DeliveryOutcomes.Success);
+        var mail = await sink.ReceivedAsync(TimeSpan.FromSeconds(10));
+        mail.Should().Contain("Subject: [Acme Ops][high] Queue backlog");
+        mail.Should().Contain(expectedFrom, "the product name is the sender's display name unless Smtp:From has one");
+        mail.Should().Contain("Acme Ops notification: episode.opened").And.Contain("Open in Acme Ops: https://hub/episodes/2");
+        mail.Should().NotContain("DeNoise notification").And.NotContain("[DeNoise]");
     }
 
     /// <summary>Minimal SMTP server: accepts one message and records the conversation; enough for MailKit with no TLS.</summary>

@@ -8,6 +8,7 @@ import { ProblemBanner } from '@/components/ProblemBanner';
 import { teamsQuery } from '@/episodes/queries';
 import { pingSnippets, schedulePreviewQuery, toShort, useCreateHeartbeat, useUpdateHeartbeat, type HeartbeatRequest, type HeartbeatSummary } from '@/heartbeats/queries';
 import { local, utc } from '@/lib/time';
+import { useBranding } from '@/app/branding';
 
 const SEVERITIES = ['critical', 'high', 'medium', 'low'] as const;
 const COMMON_ZONES = ['UTC', 'Europe/Warsaw', 'Europe/London', 'Europe/Berlin', 'America/New_York', 'America/Chicago', 'America/Los_Angeles', 'Asia/Kolkata', 'Asia/Singapore', 'Australia/Sydney'];
@@ -73,6 +74,7 @@ function toRequest(f: FormState): HeartbeatRequest {
 /** Create/edit form (08 §3.4) with the schedule kind toggle, tz picker, "next 5 runs" preview and the one-time ping URL dialog. */
 export function HeartbeatFormPage({ existing }: { existing?: HeartbeatSummary }) {
   const { t } = useTranslation();
+  const { productName } = useBranding();
   const navigate = useNavigate();
   const teams = useQuery(teamsQuery());
   const [form, setForm] = useState<FormState>(() => fromSummary(existing, ''));
@@ -235,7 +237,7 @@ export function HeartbeatFormPage({ existing }: { existing?: HeartbeatSummary })
           title={t('heartbeats.pingUrlTitle')}
           secret={secret.url}
           secretLabel={t('heartbeats.pingUrl')}
-          snippets={pingSnippets(secret.url)}
+          snippets={pingSnippets(secret.url, productName)}
           onClose={() => {
             const id = secret.id;
             setSecret(null);

@@ -14,10 +14,12 @@ import { heartbeatQuery, pingSnippets, useHeartbeatAction, type HeartbeatRun } f
 import { local, utc } from '@/lib/time';
 import { HeartbeatFormPage } from './HeartbeatForm';
 import { HeartbeatStateBadge } from './Heartbeats';
+import { useBranding } from '@/app/branding';
 
 /** 08 §3.4 detail: run history ring, pause/resume with reason, rotate token (confirm → one-time dialog), edit. */
 export function HeartbeatDetailPage({ id, edit = false }: { id: string; edit?: boolean }) {
   const { t } = useTranslation();
+  const { productName } = useBranding();
   const navigate = useNavigate();
   const me = useMe();
   const detail = useQuery(heartbeatQuery(id));
@@ -206,7 +208,7 @@ export function HeartbeatDetailPage({ id, edit = false }: { id: string; edit?: b
       <ConfirmDialog open={dialog === 'pause'} onOpenChange={(o) => !o && setDialog(null)} title={t('heartbeats.pauseTitle', { name: hb.name })} description={t('heartbeats.pauseWhy')} verb={t('heartbeats.pause')} withReason reasonRequired busy={act.isPending} onConfirm={(reason) => run('pause', reason)} />
       <ConfirmDialog open={dialog === 'rotate'} onOpenChange={(o) => !o && setDialog(null)} title={t('heartbeats.rotateTitle', { name: hb.name })} description={t('heartbeats.rotateWhy')} verb={t('heartbeats.rotate')} busy={act.isPending} onConfirm={() => run('rotate')} />
       <ConfirmDialog open={dialog === 'delete'} onOpenChange={(o) => !o && setDialog(null)} title={t('heartbeats.deleteTitle', { name: hb.name })} description={t('heartbeats.deleteWhy')} verb={t('heartbeats.delete')} busy={act.isPending} onConfirm={() => run('delete')} />
-      {pingUrl && <OneTimeSecretDialog open title={t('heartbeats.pingUrlTitle')} secret={pingUrl} secretLabel={t('heartbeats.pingUrl')} snippets={pingSnippets(pingUrl)} onClose={() => setPingUrl(null)} />}
+      {pingUrl && <OneTimeSecretDialog open title={t('heartbeats.pingUrlTitle')} secret={pingUrl} secretLabel={t('heartbeats.pingUrl')} snippets={pingSnippets(pingUrl, productName)} onClose={() => setPingUrl(null)} />}
     </div>
   );
 }

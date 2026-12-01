@@ -7,6 +7,7 @@ import type { Problem } from '@/api/types';
 import { ProblemBanner } from '@/components/ProblemBanner';
 import { DEFAULT_QUEUE_SEARCH } from './queueSearch';
 import { ssoHref } from './loginLinks';
+import { BrandMark } from '@/app/BrandMark';
 
 /**
  * 08 §3.8: centred single column, inline errors that repeat what the server said, no marketing copy. M11b: the SSO button
@@ -54,7 +55,7 @@ export function LoginPage() {
     <main className="flex min-h-dvh items-start justify-center bg-bg px-4 pt-[18vh]">
       <form onSubmit={submit} className="w-full max-w-[360px]" aria-labelledby="login-title">
         <h1 id="login-title" className="text-xl font-semibold">
-          {t('app.name')}
+          <BrandMark size="login" />
         </h1>
         {error === 'sso' && (
           <div role="alert" className="mt-4 rounded-md border px-3 py-2 text-sm" style={{ borderColor: 'var(--sev-critical)', background: 'color-mix(in srgb, var(--sev-critical) 8%, var(--surface))' }}>

@@ -6,7 +6,8 @@ void i18n.use(initReactI18next).init({
   resources: { en: { translation: en } },
   lng: 'en',
   fallbackLng: 'en',
-  interpolation: { escapeValue: false },
+  // {{product}} is the white-label product name (ADR-19); app/branding.tsx replaces it once /auth/branding answers.
+  interpolation: { escapeValue: false, defaultVariables: { product: 'DeNoise' } },
 });
 
 export default i18n;
