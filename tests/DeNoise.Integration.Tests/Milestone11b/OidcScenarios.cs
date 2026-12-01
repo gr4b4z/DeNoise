@@ -74,7 +74,7 @@ public sealed class OidcScenarios(PostgresFixture postgres, MockOidcServer mock)
     {
         await using var db = PostgresFixture.CreateContext(_api.ConnectionString);
         var rows = await db.AuditEntries.AsNoTracking().Where(a => action == null || a.Action == action).OrderBy(a => a.At).ThenBy(a => a.Id).ToListAsync();
-        return rows.Select(r => (r.Action, r.After is null ? default : JsonDocument.Parse(r.After).RootElement.Clone())).ToList();
+        return rows.Select(r => (r.Action, r.After is null ? default : JsonElement.Parse(r.After))).ToList();
     }
 
     private async Task<List<string>> RefusalReasonsAsync()
@@ -337,7 +337,7 @@ public sealed class OidcScenarios(PostgresFixture postgres, MockOidcServer mock)
         race.Reads.Should().Be(ExternalSignInService.MaxConflictAttempts);
         await using var db = PostgresFixture.CreateContext(api.ConnectionString);
         var refusal = await db.AuditEntries.AsNoTracking().SingleAsync(a => a.Action == ExternalSignInService.AuditRefused);
-        var after = JsonDocument.Parse(refusal.After!).RootElement;
+        var after = JsonElement.Parse(refusal.After!);
         after.GetProperty("reason").GetString().Should().Be(OidcRefusalReasons.SignInConflict);
         after.GetProperty("detail").GetProperty("attempts").GetInt32().Should().Be(ExternalSignInService.MaxConflictAttempts);
         (await db.AuditEntries.AsNoTracking().CountAsync(a => a.Action == "auth.login" || a.Action == ExternalSignInService.AuditProvisioned)).Should().Be(0);
@@ -375,7 +375,7 @@ public sealed class OidcScenarios(PostgresFixture postgres, MockOidcServer mock)
             var admin = await db.Users.AsNoTracking().SingleAsync(u => u.Username == "admin");
             admin.AuthProvider.Should().Be(AuthProviders.Local);
             admin.ExternalId.Should().BeNull();
-            var reason = JsonDocument.Parse((await db.AuditEntries.AsNoTracking().SingleAsync(a => a.Action == ExternalSignInService.AuditRefused)).After!).RootElement.GetProperty("reason").GetString();
+            var reason = JsonElement.Parse((await db.AuditEntries.AsNoTracking().SingleAsync(a => a.Action == ExternalSignInService.AuditRefused)).After!).GetProperty("reason").GetString();
             reason.Should().Be(OidcRefusalReasons.EmailConflict);
         }
 

@@ -118,7 +118,7 @@ public sealed class TemplateScenarios(PostgresFixture postgres) : IAsyncLifetime
             await service.ActivateAsync(v1.TemplateId, 1, actor);
             return (v1, preview);
         });
-        JsonDocument.Parse(preview.Body).RootElement.GetProperty("event").GetString().Should().Be(NotificationTypes.EpisodeOpened);
+        JsonElement.Parse(preview.Body).GetProperty("event").GetString().Should().Be(NotificationTypes.EpisodeOpened);
 
         await TestServices.InScopeAsync(_services, async sp =>
         {
@@ -129,7 +129,7 @@ public sealed class TemplateScenarios(PostgresFixture postgres) : IAsyncLifetime
         var episode = await OpenAsync("t2");
         await DispatchAsync();
         var sent = _channel.Sent.Single(s => s.Destination.Destination.DestinationId == _teams && s.Message.EpisodeId == episode && s.Message.Type == NotificationTypes.EpisodeOpened);
-        JsonDocument.Parse(sent.Body).RootElement.GetProperty("title").GetString().Should().Be("[critical] 5xx > 2% on orders <prod>");
+        JsonElement.Parse(sent.Body).GetProperty("title").GetString().Should().Be("[critical] 5xx > 2% on orders <prod>");
 
         // A broken version is refused at creation; a stale If-Match on the destination is a conflict.
         await TestServices.InScopeAsync(_services, async sp =>
@@ -152,7 +152,7 @@ public sealed class TemplateScenarios(PostgresFixture postgres) : IAsyncLifetime
         result.Outcome.Should().Be(DeliveryOutcomes.Success);
         result.HttpStatus.Should().Be(202);
         result.ResponseExcerpt.Should().Be("accepted by workflow");
-        JsonDocument.Parse(result.RenderedBody).RootElement.GetProperty("attachments")[0].GetProperty("content").GetProperty("type").GetString().Should().Be("AdaptiveCard");
+        JsonElement.Parse(result.RenderedBody).GetProperty("attachments")[0].GetProperty("content").GetProperty("type").GetString().Should().Be("AdaptiveCard");
         var sent = _channel.Sent.Single();
         sent.Message.Type.Should().Be(NotificationTypes.DestinationTest);
         await using var db = PostgresFixture.CreateContext(_cs);

@@ -42,8 +42,8 @@ public sealed class AuthApiTests(PostgresFixture postgres) : IAsyncLifetime
         using var wrong = await client.LoginAsync("operator", "whatever-password-1");
         unknown.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         wrong.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        var a = System.Text.Json.JsonDocument.Parse(await unknown.Content.ReadAsStringAsync()).RootElement;
-        var b = System.Text.Json.JsonDocument.Parse(await wrong.Content.ReadAsStringAsync()).RootElement;
+        var a = System.Text.Json.JsonElement.Parse(await unknown.Content.ReadAsStringAsync());
+        var b = System.Text.Json.JsonElement.Parse(await wrong.Content.ReadAsStringAsync());
         foreach (var property in a.EnumerateObject().Where(p => p.Name != "traceId"))
         {
             b.GetProperty(property.Name).ToString().Should().Be(property.Value.ToString(), property.Name);
