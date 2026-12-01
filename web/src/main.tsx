@@ -9,8 +9,10 @@ import { queryClient } from './app/queryClient';
 import { router } from './app/router';
 import { applyStoredPreferences } from './app/preferences';
 import { BrandingEffect } from './app/BrandMark';
+import { bootstrapBranding } from './app/branding';
 
 applyStoredPreferences();
+bootstrapBranding(queryClient);
 
 const container = document.getElementById('root');
 if (!container) throw new Error('root element missing');

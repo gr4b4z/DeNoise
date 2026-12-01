@@ -1,4 +1,5 @@
 using System.Text.Encodings.Web;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using DeNoise.Application.Branding;
 using Microsoft.AspNetCore.Routing;
@@ -12,8 +13,8 @@ namespace DeNoise.Api;
 /// the API (session cookie, CSRF and SSE assume it). Client-side routes fall back to <c>index.html</c>; paths under
 /// <c>/api</c>, <c>/auth</c>, <c>/healthz</c> and <c>/openapi</c> never do, so an unknown API path stays a 404 and a
 /// wrong method stays a 405. Without a built SPA (<c>dotnet run</c>, tests) nothing is registered and the Vite dev
-/// server serves the UI. <c>index.html</c> is served branded (ADR-19): its <c>&lt;title&gt;</c> is the product name and the
-/// accent colours are inlined, so the first paint never shows the built-in name or accent.
+/// server serves the UI. <c>index.html</c> is served branded (ADR-19): its <c>&lt;title&gt;</c> is the product name, the
+/// accent colours are inlined and the brand is embedded as JSON, so the first paint never shows the built-in brand.
 /// </summary>
 public static class SpaHosting
 {
@@ -58,6 +59,9 @@ public static class SpaHosting
 /// <summary><c>wwwroot/index.html</c> with the branding applied, rendered once (branding is deploy-time configuration).</summary>
 public sealed partial class SpaIndexDocument(IWebHostEnvironment env, IOptions<BrandingOptions> branding)
 {
+    public const string BootstrapElementId = "denoise-branding";
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
     private string? _html;
 
     public string Html => _html ??= Render(ReadTemplate(env), branding.Value);
@@ -75,10 +79,12 @@ public sealed partial class SpaIndexDocument(IWebHostEnvironment env, IOptions<B
     {
         var title = $"<title>{HtmlEncoder.Default.Encode(b.Name)}</title>";
         var html = Title().Replace(template, _ => title, 1);
-        var style = AccentStyle(b);
-        if (style is null) return html;
         var head = html.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
-        return head < 0 ? html : html.Insert(head, style);
+        if (head < 0) return html;
+        // The SPA reads this before its first render (web/src/app/branding.ts), so it never shows the built-in brand while
+        // /auth/branding would still be in flight. The default JSON encoder escapes <, > and &, so it cannot end the script.
+        var json = JsonSerializer.Serialize(Endpoints.BrandingEndpoints.ToResponse(b), JsonOptions);
+        return html.Insert(head, (AccentStyle(b) ?? string.Empty) + $"<script id=\"{BootstrapElementId}\" type=\"application/json\">{json}</script>");
     }
 
     /// <summary>The colours are validated as <c>#RRGGBB</c> at start-up (<see cref="BrandingOptionsValidator"/>), so they are safe to inline.</summary>

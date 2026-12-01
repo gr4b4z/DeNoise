@@ -10,6 +10,7 @@
   --color-ink-2: var(--ink-2);
   --color-line: var(--line);
   --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
   --color-sev-critical: var(--sev-critical);
   --color-sev-high: var(--sev-high);
   --color-sev-medium: var(--sev-medium);
@@ -85,7 +86,7 @@
     @apply inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-base leading-none text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply border-accent bg-accent text-white hover:bg-accent hover:brightness-110;
+    @apply border-accent bg-accent text-on-accent hover:bg-accent hover:brightness-110;
   }
   .btn-sm {
     @apply h-7 px-2 text-sm;

@@ -1,4 +1,4 @@
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import type { BrandingResponse } from '@/api/types';
 import i18n from '@/i18n';
@@ -12,8 +12,10 @@ export const brandingQuery = () =>
   queryOptions({
     queryKey: ['auth', 'branding'],
     queryFn: async (): Promise<Branding> => {
-      const { data } = await api.GET('/auth/branding');
-      return data ?? DEFAULT_BRANDING;
+      const { data, response } = await api.GET('/auth/branding');
+      // Throw rather than cache the built-in brand, so a transient failure is refetched instead of sticking.
+      if (!response.ok || !data) throw new Error(`branding failed: ${response.status}`);
+      return data;
     },
     // Deploy-time configuration: it only changes with a rollout, which reloads the page.
     staleTime: Infinity,
@@ -23,17 +25,45 @@ export const brandingQuery = () =>
 export const aboutQuery = () =>
   queryOptions({
     queryKey: ['about'],
-    queryFn: async (): Promise<string | null> => {
-      const { data } = await api.GET('/api/v1/about');
-      return data?.version ?? null;
+    queryFn: async (): Promise<string> => {
+      const { data, response } = await api.GET('/api/v1/about');
+      if (!response.ok || !data) throw new Error(`about failed: ${response.status}`);
+      return data.version;
     },
     staleTime: Infinity,
     retry: false,
   });
 
-/** The brand to render; the built-in one until the server answers (the Api already put the name in the title). */
+/** The brand for copy (dialogs, snippets); the built-in one if the server cannot be reached. */
 export function useBranding(): Branding {
   return useQuery(brandingQuery()).data ?? DEFAULT_BRANDING;
+}
+
+/** Id of the JSON the Api embeds in index.html (SpaIndexDocument); absent under the Vite dev server. */
+export const BOOTSTRAP_ELEMENT_ID = 'denoise-branding';
+
+/** The brand the Api embedded in index.html, or undefined (dev server, or anything unexpected in it). */
+export function readBootstrapBranding(doc: Document = document): Branding | undefined {
+  const text = doc.getElementById(BOOTSTRAP_ELEMENT_ID)?.textContent;
+  if (!text) return undefined;
+  try {
+    const value: unknown = JSON.parse(text);
+    if (typeof value !== 'object' || value === null) return undefined;
+    const b = value as Record<string, unknown>;
+    const optional = (v: unknown) => v === null || v === undefined || typeof v === 'string';
+    if (typeof b.productName !== 'string' || !b.productName || !optional(b.logoUrl) || !optional(b.accentColor) || !optional(b.accentColorDark)) return undefined;
+    return { productName: b.productName, logoUrl: (b.logoUrl as string | null) ?? null, accentColor: (b.accentColor as string | null) ?? null, accentColorDark: (b.accentColorDark as string | null) ?? null };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Seeds the query cache and the document from the embedded brand before the first render; no request is needed then. */
+export function bootstrapBranding(qc: QueryClient, doc: Document = document): void {
+  const brand = readBootstrapBranding(doc);
+  if (!brand) return;
+  qc.setQueryData(brandingQuery().queryKey, brand);
+  applyBranding(brand, doc.documentElement);
 }
 
 /**

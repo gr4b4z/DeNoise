@@ -122,6 +122,7 @@ public sealed class SpaHostingTests : IAsyncLifetime
         var html = await client.GetStringAsync(new Uri("/queue", UriKind.Relative));
 
         html.Should().Contain("<title>DeNoise</title>").And.NotContain("id=\"brand\"");
+        html.Should().Contain("<script id=\"denoise-branding\" type=\"application/json\">{\"productName\":\"DeNoise\",\"logoUrl\":null,\"accentColor\":null,\"accentColorDark\":null}</script></head>");
     }
 
     [Theory]
@@ -137,7 +138,13 @@ public sealed class SpaHostingTests : IAsyncLifetime
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         response.Headers.CacheControl!.NoCache.Should().BeTrue();
         html.Should().Contain("<title>Acme &lt;Ops&gt; &amp; Co</title>", "the name is HTML-encoded").And.NotContain("<title>DeNoise</title>");
-        html.Should().Contain("<style id=\"brand\">:root{--brand-accent:#0b5cad;--brand-accent-dark:#7DB4FF;}</style></head>");
+        html.Should().Contain("<style id=\"brand\">:root{--brand-accent:#0b5cad;--brand-accent-dark:#7DB4FF;}</style><script id=\"denoise-branding\" type=\"application/json\">");
+        var json = html[(html.IndexOf("application/json\">", StringComparison.Ordinal) + "application/json\">".Length)..html.IndexOf("</script></head>", StringComparison.Ordinal)];
+        json.Should().NotContain("<").And.NotContain(">").And.NotContain("&", "the embedded brand cannot close the script element");
+        var brand = System.Text.Json.JsonElement.Parse(json);
+        brand.GetProperty("productName").GetString().Should().Be("Acme <Ops> & Co");
+        brand.GetProperty("logoUrl").GetString().Should().Be("https://cdn.acme.example/logo.svg");
+        brand.GetProperty("accentColor").GetString().Should().Be("#0B5CAD");
         html.Should().Contain(IndexMarker);
     }
 

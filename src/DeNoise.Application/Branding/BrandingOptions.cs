@@ -21,10 +21,10 @@ public sealed partial class BrandingOptions
     /// <summary>Logo shown instead of the product name in the rail and above the login form: an absolute <c>https</c> URL or a root-relative path.</summary>
     public string? LogoUrl { get; set; }
 
-    /// <summary>Light-theme accent (<c>#RRGGBB</c>), replacing <c>--accent</c>: links, focus ring, primary buttons with white text.</summary>
+    /// <summary>Light-theme accent (<c>#RRGGBB</c>), replacing <c>--accent</c>: links, focus ring, primary buttons (white text).</summary>
     public string? AccentColor { get; set; }
 
-    /// <summary>Dark-theme accent (<c>#RRGGBB</c>); falls back to the built-in dark accent when unset.</summary>
+    /// <summary>Dark-theme accent (<c>#RRGGBB</c>), primary buttons with <c>#12151A</c> text; falls back to the built-in dark accent when unset.</summary>
     public string? AccentColorDark { get; set; }
 
     /// <summary>The trimmed product name; what every consumer should display.</summary>
@@ -42,12 +42,15 @@ public sealed partial class BrandingOptions
 public sealed class BrandingOptionsValidator : IValidateOptions<BrandingOptions>
 {
     /// <summary>
-    /// Light theme: white text on primary buttons and <c>--surface</c> behind links (both white). <c>--bg</c> is not
+    /// Light theme: white primary-button text (<c>--on-accent</c>) and <c>--surface</c> behind links (both white). <c>--bg</c> is not
     /// checked: the built-in accent is the reference and reaches only 4.3:1 there.
     /// </summary>
     public static readonly string[] LightBackgrounds = ["#FFFFFF"];
 
-    /// <summary>Dark theme: <c>--surface</c> and <c>--bg</c> behind links and focus rings.</summary>
+    /// <summary>
+    /// Dark theme: <c>--surface</c> and <c>--bg</c> behind links and focus rings; <c>--bg</c> is also the primary-button
+    /// text (<c>--on-accent</c>), so an accepted accent, even <c>#FFFFFF</c>, keeps its button label readable.
+    /// </summary>
     public static readonly string[] DarkBackgrounds = ["#1A1E25", "#12151A"];
 
     public const double MinContrast = 4.5;

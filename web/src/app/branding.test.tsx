@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import i18n from '@/i18n';
-import { applyBranding, brandingQuery, DEFAULT_BRANDING, type Branding } from './branding';
+import { applyBranding, bootstrapBranding, BOOTSTRAP_ELEMENT_ID, brandingQuery, DEFAULT_BRANDING, readBootstrapBranding, type Branding } from './branding';
 import { BrandMark } from './BrandMark';
 import { pingSnippets } from '@/heartbeats/queries';
 
@@ -55,8 +55,48 @@ describe('white-label (ADR-19)', () => {
     expect(screen.getByText('Acme Ops')).toBeInTheDocument();
   });
 
-  it('names the GitHub Actions step after the product', () => {
-    const step = pingSnippets('https://hub.example/ping/abc.def', 'Acme Ops').find((s) => s.label === 'GitHub Actions step');
-    expect(step?.code).toContain('- name: Acme Ops heartbeat');
+  it('names the GitHub Actions step after the product, quoted so any name stays valid YAML', () => {
+    const step = (name: string) => pingSnippets('https://hub.example/ping/abc.def', name).find((s) => s.label === 'GitHub Actions step')?.code;
+    expect(step('Acme Ops')).toContain('- name: "Acme Ops heartbeat"\n');
+    expect(step('Acme: Ops "#1"')).toContain('- name: "Acme: Ops \\"#1\\" heartbeat"\n');
+  });
+
+  it('shows nothing while the brand is unknown, and the built-in name if it cannot be loaded', async () => {
+    const pending = new QueryClient();
+    const { container, unmount } = render(<QueryClientProvider client={pending}><BrandMark /></QueryClientProvider>);
+    expect(container).toBeEmptyDOMElement();
+    unmount();
+
+    const failed = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await failed.query({ ...brandingQuery(), queryFn: () => Promise.reject(new Error('503')) }).catch(() => undefined);
+    render(<QueryClientProvider client={failed}><BrandMark /></QueryClientProvider>);
+    expect(await screen.findByText('DeNoise')).toBeInTheDocument();
+  });
+
+  it('reads the brand the Api embedded in index.html and seeds the cache before the first render', () => {
+    const doc = document.implementation.createHTMLDocument('DeNoise');
+    const script = doc.createElement('script');
+    script.id = BOOTSTRAP_ELEMENT_ID;
+    script.type = 'application/json';
+    script.textContent = JSON.stringify(acme);
+    doc.head.append(script);
+    const qc = new QueryClient();
+
+    bootstrapBranding(qc, doc);
+
+    expect(qc.getQueryData(brandingQuery().queryKey)).toEqual(acme);
+    expect(doc.documentElement.style.getPropertyValue('--brand-accent')).toBe('#0B5CAD');
+  });
+
+  it('ignores a missing or malformed embedded brand', () => {
+    const doc = document.implementation.createHTMLDocument('x');
+    expect(readBootstrapBranding(doc)).toBeUndefined();
+    for (const text of ['not json', '[]', '{"productName":""}', '{"productName":"A","logoUrl":3}']) {
+      const script = doc.createElement('script');
+      script.id = BOOTSTRAP_ELEMENT_ID;
+      script.textContent = text;
+      doc.head.replaceChildren(script);
+      expect(readBootstrapBranding(doc), text).toBeUndefined();
+    }
   });
 });

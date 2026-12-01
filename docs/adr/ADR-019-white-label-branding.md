@@ -28,7 +28,9 @@ Option 1. `Branding:ProductName`, `Branding:LogoUrl`, `Branding:AccentColor` and
   above the login form, with the product name as its accessible name; if it fails to load the name is shown.
 - **AccentColor / AccentColorDark** (optional, `#RRGGBB`): replace `--accent` in the light and dark theme. Each must
   reach 4.5:1 against the backgrounds the built-in accent is designed for (light: white, which is also the primary
-  button text; dark: `--surface` and `--bg`), so a brand colour cannot make links or buttons unreadable. Severity
+  button text; dark: `--surface` and `--bg`), so a brand colour cannot make links or buttons unreadable. Primary
+  buttons use `--on-accent` for their text: white in the light theme, `--bg` (`#12151A`) in the dark theme, so the
+  dark check also covers the button label (white text on a light dark-theme accent would not be readable). Severity
   tokens are not configurable.
 
 What uses it:
@@ -38,8 +40,11 @@ What uses it:
   `{{product}}`, which every product mention in copy uses. Technical identifiers keep the original name: header names
   (`X-DeNoise-Signature`), configuration keys (`DeNoise:ExternalDeadmanUrl`), the `DENOISE_PING_URL` secret name and
   the Entra app-role values (`DeNoise.Operator`, …), because changing them would break integrations.
-- The Api serves `index.html` with `<title>` set to the product name and the accent tokens inlined, so the first
-  paint never shows the built-in name or accent.
+- The Api serves `index.html` with `<title>` set to the product name, the accent tokens inlined and the brand embedded
+  as JSON (`<script id="denoise-branding" type="application/json">`), which the SPA puts into its query cache before
+  the first render. The first paint never shows the built-in brand, and no request is needed. Under the Vite dev server
+  (no embedded brand) the logo slot stays empty until `/auth/branding` answers; a failed request is retried rather
+  than cached, and the built-in name is shown meanwhile.
 - E-mail: subject `[{product}][{severity}] …`, body `{product} notification: …` and `Open in {product}`; the product
   name is the sender's display name unless `Smtp:From` already carries one (`Alerts <alerts@…>`).
 

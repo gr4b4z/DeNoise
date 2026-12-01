@@ -1,21 +1,27 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { aboutQuery, applyBranding, useBranding } from './branding';
+import { aboutQuery, applyBranding, brandingQuery, DEFAULT_BRANDING } from './branding';
 
 /** Mounted once at the root: fetches the brand and keeps the document in step with it. */
 export function BrandingEffect() {
-  const brand = useBranding();
-  useEffect(() => applyBranding(brand), [brand]);
+  const brand = useQuery(brandingQuery()).data;
+  // Only a brand the server confirmed (or embedded) is applied: never the built-in one over the server-rendered title.
+  useEffect(() => {
+    if (brand) applyBranding(brand);
+  }, [brand]);
   return null;
 }
 
 /**
- * The logo, or the product name when there is none or it fails to load. The image carries the name as its
+ * The logo, or the product name when there is none or it fails to load; nothing until the brand is known. The image carries the name as its
  * accessible name, so a heading that contains it still reads as the product.
  */
 export function BrandMark({ size = 'rail' }: { size?: 'rail' | 'login' }) {
-  const brand = useBranding();
+  const query = useQuery(brandingQuery());
   const [failed, setFailed] = useState<string | null>(null);
+  // While the brand is unknown (dev server, first request) show nothing rather than the built-in name; on failure, fall back to it.
+  const brand = query.data ?? (query.isError ? DEFAULT_BRANDING : undefined);
+  if (!brand) return null;
   if (brand.logoUrl && failed !== brand.logoUrl) {
     return (
       <img

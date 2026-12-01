@@ -69,6 +69,7 @@ public sealed class BrandingOptionsValidatorTests
 
     [Theory]
     [InlineData("#6EA0FF", true)]  // the built-in dark accent
+    [InlineData("#FFFFFF", true)]  // readable: dark-theme buttons use #12151A text (--on-accent)
     [InlineData("#2F6FEB", false)] // too dark on the dark surfaces
     [InlineData("#zzzzzz", false)]
     public void Dark_accent_needs_AA_contrast_against_the_dark_surfaces(string color, bool allowed)

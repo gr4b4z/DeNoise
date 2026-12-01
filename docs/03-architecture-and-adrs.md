@@ -218,7 +218,7 @@ No host reads `Limits__IngestRps`, which the Helm chart rendered from `limits.in
 | `Branding__ProductName` | Name shown instead of "DeNoise": rail, login page, browser title, product mentions in UI copy, e-mail subject (`[{name}][{severity}] …`), body and sender display name (unless `Smtp__From` has one). 1–40 characters, no control characters. | `DeNoise` | api, workers | plain |
 | `Branding__LogoUrl` | Logo shown instead of the name in the rail and above the login form (the name stays its accessible name and is shown if the image fails). Absolute `https` URL or a root-relative path. | unset: the name is shown | api | plain |
 | `Branding__AccentColor` | Light-theme accent (`#RRGGBB`): links, focus ring, primary buttons with white text. Must reach 4.5:1 against white. Severity colours cannot be changed. | unset: `#2F6FEB` | api | plain |
-| `Branding__AccentColorDark` | Dark-theme accent (`#RRGGBB`). Must reach 4.5:1 against `#1A1E25` and `#12151A`. | unset: `#6EA0FF` | api | plain |
+| `Branding__AccentColorDark` | Dark-theme accent (`#RRGGBB`); primary buttons get `#12151A` text on it. Must reach 4.5:1 against `#1A1E25` and `#12151A`. | unset: `#6EA0FF` | api | plain |
 
 The running version shown at the bottom of the rail is not a variable: the release workflow bakes the tag into the images (Docker build argument `APP_VERSION`, `build/Dockerfile`). Images built without it report `dev`.
 

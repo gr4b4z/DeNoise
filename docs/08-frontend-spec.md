@@ -19,6 +19,7 @@ Stack per AGENTS.md §2. The owner asked for a modern UI and no company design s
 | `--ink-2` | `#5B6472` | `#9AA3B0` | secondary text |
 | `--line` | `#DDE1E6` | `#2E343E` | hairlines |
 | `--accent` | `#2F6FEB` | `#6EA0FF` | interactive: links, focus ring, primary button |
+| `--on-accent` | `#FFFFFF` | `#12151A` | text on `--accent` (primary button) |
 | `--sev-critical` | `#C8102E` | `#FF5A6E` | |
 | `--sev-high` | `#D9660D` | `#FF9A3C` | |
 | `--sev-medium` | `#B58900` | `#E6C04A` | |
