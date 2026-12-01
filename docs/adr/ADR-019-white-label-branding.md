@@ -43,7 +43,7 @@ What uses it:
 - E-mail: subject `[{product}][{severity}] …`, body `{product} notification: …` and `Open in {product}`; the product
   name is the sender's display name unless `Smtp:From` already carries one (`Alerts <alerts@…>`).
 
-**Version.** The release workflow passes the tag (`v1.4.0`) as the Docker build argument `VERSION`, which becomes the
+**Version.** The release workflow passes the tag (`v1.4.0`) as the Docker build argument `APP_VERSION`, which becomes the
 assemblies' informational version (`-p:InformationalVersion`). `GET /api/v1/about` (signed-in users only, so the
 version is not disclosed before sign-in) returns it, and the rail shows it at the bottom. Builds without the argument
 report `dev`. The commit hash is not appended: the release tag identifies the build.

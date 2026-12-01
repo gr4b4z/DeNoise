@@ -16,12 +16,13 @@ RUN if [ "$HOST" = "Api" ]; then pnpm build && cp -r dist /out/wwwroot; fi
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG HOST
 # The release tag (v1.4.0), set by .github/workflows/release-images.yml; shown in the UI. Local builds report `dev`.
-ARG VERSION=dev
+# Not named VERSION: build arguments are environment variables in RUN, and MSBuild would read VERSION as $(Version).
+ARG APP_VERSION=dev
 WORKDIR /src
 COPY Directory.Build.props Directory.Packages.props DeNoise.sln ./
 COPY src/ src/
 RUN dotnet restore src/DeNoise.${HOST}/DeNoise.${HOST}.csproj
-RUN dotnet publish src/DeNoise.${HOST}/DeNoise.${HOST}.csproj -c Release -o /app --no-restore -p:InformationalVersion=${VERSION}
+RUN dotnet publish src/DeNoise.${HOST}/DeNoise.${HOST}.csproj -c Release -o /app --no-restore -p:InformationalVersion=${APP_VERSION}
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 ARG HOST

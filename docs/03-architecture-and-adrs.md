@@ -220,7 +220,7 @@ No host reads `Limits__IngestRps`, which the Helm chart rendered from `limits.in
 | `Branding__AccentColor` | Light-theme accent (`#RRGGBB`): links, focus ring, primary buttons with white text. Must reach 4.5:1 against white. Severity colours cannot be changed. | unset: `#2F6FEB` | api | plain |
 | `Branding__AccentColorDark` | Dark-theme accent (`#RRGGBB`). Must reach 4.5:1 against `#1A1E25` and `#12151A`. | unset: `#6EA0FF` | api | plain |
 
-The running version shown at the bottom of the rail is not a variable: the release workflow bakes the tag into the images (Docker build argument `VERSION`, `build/Dockerfile`). Images built without it report `dev`.
+The running version shown at the bottom of the rail is not a variable: the release workflow bakes the tag into the images (Docker build argument `APP_VERSION`, `build/Dockerfile`). Images built without it report `dev`.
 
 **Tuning** (the defaults are the intended values; change them only after measuring)
 

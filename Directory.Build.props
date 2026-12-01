@@ -12,7 +12,7 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <Deterministic>true</Deterministic>
-    <!-- Shown in the UI (GET /api/v1/about, ADR-19): the release tag the image was built from (build/Dockerfile VERSION),
+    <!-- Shown in the UI (GET /api/v1/about, ADR-19): the release tag the image was built from (build/Dockerfile APP_VERSION),
          `dev` otherwise. The release tag alone identifies a build, so the commit hash is not appended. -->
     <InformationalVersion Condition="'$(InformationalVersion)' == ''">dev</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

@@ -161,7 +161,7 @@ jobs:
           file: build/Dockerfile
           build-args: |
             HOST=${{ matrix.host }}
-            VERSION=${{ needs.resolve.outputs.version }}
+            APP_VERSION=${{ needs.resolve.outputs.version }}
           platforms: linux/amd64
           push: true
           # Plain image manifests (no attestation index) keep `az acr import` and digest pinning simple.
