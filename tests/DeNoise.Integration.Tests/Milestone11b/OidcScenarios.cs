@@ -233,8 +233,8 @@ public sealed class OidcScenarios(PostgresFixture postgres, MockOidcServer mock)
         var (_, token, _) = await password.PostAsync<TokenCreatedResponse>("/api/v1/me/tokens", new CreateTokenRequest("pre-sso", ["episode.read"], null));
         var oid = NewOid();
 
-        // Case differs from the stored olga@example.test: matching ignores case.
-        var outcome = await _browser.SignInAsync(OidcBrowser.Claims(oid, ["DeNoise.Operator"], [GroupA, GroupB], email: "Olga@Example.test", name: "Olga Operator"));
+        // Case differs from the stored olga@example.test: matching ignores case. acct=0: only a tenant member may link.
+        var outcome = await _browser.SignInAsync(OidcBrowser.Claims(oid, ["DeNoise.Operator"], [GroupA, GroupB], email: "Olga@Example.test", name: "Olga Operator", acct: 0));
 
         using var sso = await SessionAsync(outcome);
         var me = await sso.GetAsync<MeResponse>("/api/v1/me");
@@ -262,6 +262,86 @@ public sealed class OidcScenarios(PostgresFixture postgres, MockOidcServer mock)
         // The next sign-in matches on (issuer, oid), not e-mail.
         using var again = await SessionAsync(await _browser.SignInAsync(OidcBrowser.Claims(oid, ["DeNoise.Operator"], [GroupA, GroupB], email: "changed@contoso.example")));
         (await again.GetAsync<MeResponse>("/api/v1/me"))!.Id.Should().Be(_api.OperatorId);
+    }
+
+    [Theory]
+    [InlineData(null)] // acct is optional in Entra: a token without it may be a guest
+    [InlineData(1)]    // guest
+    [InlineData(2)]    // unknown value
+    public async Task Scenario_PreSsoAccountMatchedOnEmail_is_refused_without_an_explicit_acct_0_but_external_id_matching_and_provisioning_still_work(int? acct)
+    {
+        var oid = NewOid();
+
+        // The e-mail of the pre-SSO operator, without proof of tenant membership: never linked, the account is untouched.
+        ShouldBeRefused(await _browser.SignInAsync(OidcBrowser.Claims(oid, ["DeNoise.PlatformAdmin"], [GroupA, GroupB], email: "olga@example.test", acct: acct)));
+        (await RefusalReasonsAsync()).Should().Equal(OidcRefusalReasons.EmailConflict);
+        var refusal = (await AuditAsync(ExternalSignInService.AuditRefused)).Single().After;
+        refusal.GetProperty("detail").GetProperty("tenantMember").GetBoolean().Should().BeFalse();
+        await using (var db = PostgresFixture.CreateContext(_api.ConnectionString))
+        {
+            var operatorRow = await db.Users.AsNoTracking().SingleAsync(u => u.UserId == _api.OperatorId);
+            operatorRow.AuthProvider.Should().Be(AuthProviders.Local);
+            operatorRow.ExternalId.Should().BeNull();
+            operatorRow.PasswordHash.Should().NotBeNull("the password is not retired");
+            operatorRow.RoleNames.Should().Equal(Roles.Operator);
+        }
+        (await UserByOidAsync(oid)).Should().BeNull();
+        using (var password = await _api.LoginAsync("operator"))
+        {
+            (await password.GetAsync<MeResponse>("/api/v1/me"))!.Id.Should().Be(_api.OperatorId, "password sign-in still works");
+        }
+
+        // The same kind of token still provisions a new user when no account holds the e-mail, and then matches on (issuer, oid).
+        using var provisioned = await SessionAsync(await _browser.SignInAsync(OidcBrowser.Claims(oid, ["DeNoise.Viewer"], [GroupA], email: $"{oid}@contoso.example", acct: acct)));
+        var id = (await provisioned.GetAsync<MeResponse>("/api/v1/me"))!.Id;
+        id.Should().NotBe(_api.OperatorId);
+        using var again = await SessionAsync(await _browser.SignInAsync(OidcBrowser.Claims(oid, ["DeNoise.Viewer"], [GroupA], email: "olga@example.test", acct: acct)));
+        (await again.GetAsync<MeResponse>("/api/v1/me"))!.Id.Should().Be(id, "an existing external identity matches before any e-mail check");
+    }
+
+    [Fact]
+    public async Task Concurrent_sign_in_that_loses_the_race_retries_the_local_transaction_on_fresh_rows_and_signs_in()
+    {
+        var oid = NewOid();
+        var race = new SignInRace(oid, persistent: false);
+        await using var api = await CreateApiAsync(configure: race.Register);
+        using var browser = new OidcBrowser(api);
+
+        var outcome = await browser.SignInAsync(OidcBrowser.Claims(oid, ["DeNoise.Operator"], [GroupA]));
+
+        race.Reads.Should().Be(2, "one attempt lost the race, the retry read the winner's row");
+        outcome.Location.Should().Be("/queue");
+        using var client = api.Client();
+        await client.UseSessionAsync(outcome.SessionToken!);
+        var me = await client.GetAsync<MeResponse>("/api/v1/me");
+        me!.Id.Should().Be(race.WinnerId, "the retry matched the row the concurrent sign-in created");
+        me.Roles.Should().Equal(Roles.Operator);
+        await using var db = PostgresFixture.CreateContext(api.ConnectionString);
+        (await db.Users.AsNoTracking().CountAsync(u => u.ExternalId == oid)).Should().Be(1);
+        var actions = await db.AuditEntries.AsNoTracking().Select(a => a.Action).ToListAsync();
+        actions.Should().NotContain(ExternalSignInService.AuditRefused).And.NotContain(ExternalSignInService.AuditProvisioned, "the losing attempt was rolled back");
+        actions.Should().ContainSingle(a => a == ExternalSignInService.AuditRolesProjected);
+        actions.Should().ContainSingle(a => a == "auth.login");
+    }
+
+    [Fact]
+    public async Task Concurrent_sign_in_conflict_that_persists_is_refused_and_audited_after_the_bounded_retries()
+    {
+        var oid = NewOid();
+        var race = new SignInRace(oid, persistent: true);
+        await using var api = await CreateApiAsync(configure: race.Register);
+        using var browser = new OidcBrowser(api);
+
+        ShouldBeRefused(await browser.SignInAsync(OidcBrowser.Claims(oid, ["DeNoise.Operator"], [GroupA])));
+
+        race.Reads.Should().Be(ExternalSignInService.MaxConflictAttempts);
+        await using var db = PostgresFixture.CreateContext(api.ConnectionString);
+        var refusal = await db.AuditEntries.AsNoTracking().SingleAsync(a => a.Action == ExternalSignInService.AuditRefused);
+        var after = JsonDocument.Parse(refusal.After!).RootElement;
+        after.GetProperty("reason").GetString().Should().Be(OidcRefusalReasons.SignInConflict);
+        after.GetProperty("detail").GetProperty("attempts").GetInt32().Should().Be(ExternalSignInService.MaxConflictAttempts);
+        (await db.AuditEntries.AsNoTracking().CountAsync(a => a.Action == "auth.login" || a.Action == ExternalSignInService.AuditProvisioned)).Should().Be(0);
+        (await db.Users.AsNoTracking().CountAsync(u => u.ExternalId == oid)).Should().Be(1, "only the concurrent winner's row");
     }
 
     [Fact]
@@ -483,5 +563,63 @@ public sealed class OidcScenarios(PostgresFixture postgres, MockOidcServer mock)
             if (request.Content is not null) Bodies.Add(await request.Content.ReadAsStringAsync(cancellationToken));
             return await base.SendAsync(request, cancellationToken);
         }
+    }
+}
+
+/// <summary>
+/// Simulates a second callback for the same identity that commits between this sign-in's read and its commit: the first
+/// read of <c>(issuer, oid)</c> commits a "winner" row on its own connection and still answers "no user". With
+/// <c>persistent</c> every read keeps answering "no user", so every attempt conflicts.
+/// </summary>
+internal sealed class SignInRace(string oid, bool persistent)
+{
+    private readonly string _oid = oid;
+    private readonly bool _persistent = persistent;
+    private int _reads;
+    public int Reads => _reads;
+    public Guid WinnerId { get; } = Guid.NewGuid();
+
+    public void Register(IServiceCollection services)
+        => services.AddScoped<IUserRepository>(sp => new Repository(new EfUserRepository(sp.GetRequiredService<DeNoise.Infrastructure.Persistence.DeNoiseDbContext>()), sp.GetRequiredService<IServiceScopeFactory>(), this));
+
+    private async Task CommitWinnerAsync(IServiceScopeFactory scopes, string issuer)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<DeNoise.Infrastructure.Persistence.DeNoiseDbContext>();
+        var now = DateTimeOffset.UtcNow;
+        db.Users.Add(new User
+        {
+            UserId = WinnerId,
+            Username = $"winner-{_oid[..8]}",
+            DisplayName = "Concurrent winner",
+            AuthProvider = AuthProviders.Oidc,
+            ExternalIssuer = issuer,
+            ExternalId = _oid,
+            RoleNames = [Roles.Viewer],
+            RolesProjectedAt = now,
+            CreatedBy = "oidc",
+            CreatedAt = now,
+            UpdatedAt = now,
+        });
+        await db.SaveChangesAsync();
+    }
+
+    private sealed class Repository(EfUserRepository inner, IServiceScopeFactory scopes, SignInRace race) : IUserRepository
+    {
+        public async Task<User?> FindByExternalIdentityAsync(string issuer, string externalId, CancellationToken ct = default)
+        {
+            if (externalId != race._oid) return await inner.FindByExternalIdentityAsync(issuer, externalId, ct);
+            var read = Interlocked.Increment(ref race._reads);
+            if (read == 1) await race.CommitWinnerAsync(scopes, issuer);
+            return read == 1 || race._persistent ? null : await inner.FindByExternalIdentityAsync(issuer, externalId, ct);
+        }
+
+        public Task<User?> GetAsync(Guid userId, CancellationToken ct = default) => inner.GetAsync(userId, ct);
+        public Task<User?> FindByUsernameAsync(string username, CancellationToken ct = default) => inner.FindByUsernameAsync(username, ct);
+        public Task<User?> FindByEmailAsync(string email, CancellationToken ct = default) => inner.FindByEmailAsync(email, ct);
+        public Task<IReadOnlyList<User>> ListByEmailIgnoreCaseAsync(string email, CancellationToken ct = default) => inner.ListByEmailIgnoreCaseAsync(email, ct);
+        public Task<IReadOnlyList<User>> ListAsync(string? query, int limit, CancellationToken ct = default) => inner.ListAsync(query, limit, ct);
+        public Task<int> CountAsync(CancellationToken ct = default) => inner.CountAsync(ct);
+        public void Add(User user) => inner.Add(user);
     }
 }

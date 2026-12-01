@@ -137,7 +137,7 @@ is configured and the break-glass link when local login is disabled.
   replica can complete a sign-in. A consumed state is remembered per replica for its lifetime (replay guard); across
   replicas Entra's single-use code is the guard.
 - **Matching.** `(external_issuer, oid)` first. Then the `email` claim, case-insensitively, only for a `local` account that
-  is not `local_only` and not linked yet, and never for a guest token (`acct=1`); several case variants, or an e-mail held
+  is not `local_only` and not linked yet, and only for a token that explicitly marks a tenant member (`acct=0`; a guest, a missing `acct` or an unknown value never links); several case variants, or an e-mail held
   by an account that may not be linked, refuse with `email_conflict` instead of guessing. The issuer is always the
   configured single tenant, since any other issuer fails validation first.
 - **Projection.** Roles and scopes are replaced, not merged. A token with no mapped role refuses the sign-in and, for an

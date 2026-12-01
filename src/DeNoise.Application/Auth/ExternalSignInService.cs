@@ -20,7 +20,7 @@ public sealed record ExternalSignInResult(string? SessionToken, User? User, Date
 /// password login issues. Authorization keeps reading the local row, so nothing downstream changes.
 /// <list type="bullet">
 /// <item>Match on <c>(external_issuer, external_id)</c>; else on e-mail for a pre-SSO <c>local</c> account that is not
-/// <c>local_only</c>, not linked yet and not a guest token. Several case variants of the e-mail, or an e-mail held by an
+/// <c>local_only</c>, not linked yet, and only for a token that explicitly marks a tenant member (<c>acct=0</c>). Several case variants of the e-mail, or an e-mail held by an
 /// account that may not be linked, refuse the sign-in rather than guess.</item>
 /// <item>A token with no mapped app role is refused and audited and creates no row. For an existing projected user it
 /// also lowers the stored roles to none, so PATs that user issued narrow at once.</item>
@@ -34,11 +34,34 @@ public sealed class ExternalSignInService(
     public const string AuditProvisioned = "user.provisioned";
     public const string AuditRolesProjected = "user.roles_projected";
 
+    /// <summary>Attempts of the sign-in transaction when a concurrent sign-in for the same identity wins the race.</summary>
+    public const int MaxConflictAttempts = 3;
+
+    /// <summary>
+    /// Runs the local half of the sign-in. Two callbacks for the same identity can race (both see no user, or the same
+    /// version); the loser's commit hits the unique index or the version check. Only this local transaction is retried, on
+    /// fresh rows: the authorization code was already redeemed and is never redeemed again. If the conflict persists, the
+    /// sign-in is refused and audited like every other failure.
+    /// </summary>
     public async Task<ExternalSignInResult> SignInAsync(ExternalPrincipal principal, System.Net.IPAddress? ip, string? userAgent, string correlationId, CancellationToken ct = default)
     {
-        ExternalSignInResult result = null!;
-        await uow.InTransactionAsync(async () => result = await SignInCoreAsync(principal, ip, userAgent, correlationId, ct), ct);
-        return result;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                ExternalSignInResult result = null!;
+                await uow.InRetryableTransactionAsync(async () => result = await SignInCoreAsync(principal, ip, userAgent, correlationId, ct), ct);
+                return result;
+            }
+            catch (PersistenceConflictException) when (attempt < MaxConflictAttempts)
+            {
+                // Rolled back and the tracked changes discarded: the next attempt reads the winner's rows.
+            }
+            catch (PersistenceConflictException)
+            {
+                return await RefuseAsync(OidcRefusalReasons.SignInConflict, principal, correlationId, ip, new { attempts = attempt }, ct);
+            }
+        }
     }
 
     /// <summary>Audits a refusal that happened before a principal existed (state, code, token validation). Commits.</summary>
@@ -63,12 +86,12 @@ public sealed class ExternalSignInService(
             if (holders.Count > 0)
             {
                 var candidate = holders.Count == 1 ? holders[0] : null;
-                var linkable = o.MatchByEmail && !p.IsGuest && candidate is { LocalOnly: false, ExternalId: null, AuthProvider: AuthProviders.Local };
+                var linkable = o.MatchByEmail && p.IsTenantMember && candidate is { LocalOnly: false, ExternalId: null, AuthProvider: AuthProviders.Local };
                 if (!linkable)
                 {
                     // Never guess: the e-mail belongs to an account this identity may not take over (local_only, already linked,
-                    // a guest token, matching off, or several case variants). An administrator links or renames it.
-                    return await RefuseAsync(OidcRefusalReasons.EmailConflict, p, correlationId, ip, new { holders = holders.Count, guest = p.IsGuest }, ct);
+                    // a token that does not say acct=0, matching off, or several case variants). An administrator links or renames it.
+                    return await RefuseAsync(OidcRefusalReasons.EmailConflict, p, correlationId, ip, new { holders = holders.Count, tenantMember = p.IsTenantMember }, ct);
                 }
                 user = candidate;
                 matchedBy = "email";

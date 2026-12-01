@@ -191,7 +191,7 @@ No host reads `Limits__IngestRps`, which the Helm chart rendered from `limits.in
 | `Auth__Oidc__ScopeMap__<groupObjectId>` | Entra group object id → `access_scope` (spec §19.2), e.g. `Auth__Oidc__ScopeMap__6f1c…=mpt`. Unmapped groups grant nothing. | empty | api | plain |
 | `Auth__Oidc__RoleClaim`, `Auth__Oidc__GroupClaim`, `Auth__Oidc__EmailClaim` | Claims read for roles, groups and the pre-SSO e-mail match. | `roles`, `groups`, `email` | api | plain |
 | `Auth__Oidc__AutoProvision` | A first sign-in with at least one mapped app role creates the user (ADR-15). `false` refuses unknown users (`not_provisioned`). | `true` | api | plain |
-| `Auth__Oidc__MatchByEmail` | Link a first SSO sign-in to a pre-SSO local account with the same e-mail (case-insensitive). Never applies to `local_only` accounts or guest tokens (`acct=1`). | `true` | api | plain |
+| `Auth__Oidc__MatchByEmail` | Link a first SSO sign-in to a pre-SSO local account with the same e-mail (case-insensitive). Never applies to `local_only` accounts, and only to tokens that carry `acct=0` (tenant member): configure `acct` as an optional ID-token claim, or e-mail linking refuses (`email_conflict`). | `true` | api | plain |
 | `Auth__Oidc__GraphGroupLookup` | Resolve groups through Microsoft Graph on overage. Not implemented: `true` fails start-up. Configure the app registration to emit only groups assigned to the application instead. | `false` | api | plain |
 | `Auth__Oidc__DisplayName` | Label of the SSO button ("Sign in with …"). | `Microsoft` | api | plain |
 | `Auth__Oidc__Scope` | Requested scopes. | `openid profile email` | api | plain |

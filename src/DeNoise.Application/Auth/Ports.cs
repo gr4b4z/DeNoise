@@ -107,11 +107,12 @@ public sealed record ExternalCallback(string? Code, string? State, string? Error
 
 /// <summary>
 /// A verified external identity. <see cref="Subject"/> is the Entra object id (<c>oid</c>), stable across applications;
-/// <see cref="Roles"/> and <see cref="Groups"/> are the raw claim values, not yet mapped.
+/// <see cref="Roles"/> and <see cref="Groups"/> are the raw claim values, not yet mapped. <see cref="IsTenantMember"/> is
+/// true only when the token says so explicitly (Entra <c>acct=0</c>); a missing or unknown value is not a member.
 /// </summary>
 public sealed record ExternalPrincipal(
     string Issuer, string Subject, string? Email, string? DisplayName, string? PreferredUsername,
-    IReadOnlyList<string> Roles, IReadOnlyList<string> Groups, bool GroupsOverage = false, bool IsGuest = false);
+    IReadOnlyList<string> Roles, IReadOnlyList<string> Groups, bool GroupsOverage = false, bool IsTenantMember = false);
 
 /// <summary>Either a principal, or a refusal reason from <see cref="OidcRefusalReasons"/>. <see cref="ReturnTo"/> is always a safe local path.</summary>
 public sealed record ExternalAuthResult(ExternalPrincipal? Principal, string ReturnTo, string? FailureReason = null, string? FailureDetail = null, string? Subject = null)
@@ -147,4 +148,6 @@ public static class OidcRefusalReasons
     public const string NotProvisioned = "not_provisioned";
     public const string UserDisabled = "user_disabled";
     public const string EmailConflict = "email_conflict";
+    /// <summary>Concurrent sign-ins for the same identity kept conflicting after the bounded retries.</summary>
+    public const string SignInConflict = "sign_in_conflict";
 }

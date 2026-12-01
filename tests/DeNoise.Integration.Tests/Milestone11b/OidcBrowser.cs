@@ -27,9 +27,11 @@ public sealed class OidcBrowser : IDisposable
         _app.DefaultRequestHeaders.Add("X-Forwarded-For", $"10.200.{(n >> 8) & 255}.{n & 255}");
     }
 
-    public static Dictionary<string, object> Claims(string oid, string[] roles, string[]? groups = null, string? email = null, string? name = null, string? upn = null)
+    /// <param name="acct">Entra's optional <c>acct</c> claim (0 = tenant member, 1 = guest), a number like Entra sends it; omitted when null.</param>
+    public static Dictionary<string, object> Claims(string oid, string[] roles, string[]? groups = null, string? email = null, string? name = null, string? upn = null, int? acct = null)
     {
         var claims = new Dictionary<string, object> { ["oid"] = oid, ["roles"] = roles, ["groups"] = groups ?? [] };
+        if (acct is not null) claims["acct"] = acct.Value;
         if (email is not null) claims["email"] = email;
         if (name is not null) claims["name"] = name;
         if (upn is not null) claims["preferred_username"] = upn;

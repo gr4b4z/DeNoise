@@ -152,8 +152,9 @@ public sealed class OidcIdentityProvider(
             Roles: StringValues(token, o.RoleClaim),
             Groups: StringValues(token, o.GroupClaim),
             GroupsOverage: IsOverage(token, o.GroupClaim),
-            // Entra's optional `acct` claim: 0 = member of the tenant, 1 = guest.
-            IsGuest: Claim(token, "acct") == "1");
+            // Entra's optional `acct` claim: 0 = member of the tenant, 1 = guest. It is optional, so only an explicit 0
+            // counts as a member; a missing or unknown value is treated like a guest for e-mail linking.
+            IsTenantMember: Claim(token, "acct") == "0");
         return new ExternalAuthResult(principal, returnTo);
     }
 
