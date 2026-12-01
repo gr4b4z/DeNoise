@@ -46,7 +46,7 @@ public sealed class OpenApiContractTests : IAsyncLifetime
         schemes.TryGetProperty("session", out _).Should().BeTrue();
         schemes.TryGetProperty("pat", out _).Should().BeTrue();
 
-        var anonymous = new HashSet<string> { "/auth/login", "/auth/providers", "/auth/reset/request", "/auth/oidc/start", "/auth/oidc/callback" };
+        var anonymous = new HashSet<string> { "/auth/login", "/auth/providers", "/auth/branding", "/auth/reset/request", "/auth/oidc/start", "/auth/oidc/callback" };
         foreach (var path in _document.RootElement.GetProperty("paths").EnumerateObject())
         {
             if (path.Name.StartsWith("/healthz", StringComparison.Ordinal) || path.Name.StartsWith("/openapi", StringComparison.Ordinal)) continue;

@@ -7,6 +7,7 @@ export type TimelineEntry = Schemas['TimelineEntry'];
 export type PagedEpisodes = Schemas['PagedResponseOfEpisodeListItem'];
 export type PagedTimeline = Schemas['PagedResponseOfTimelineEntry'];
 export type MeResponse = Schemas['MeResponse'];
+export type BrandingResponse = Schemas['BrandingResponse'];
 export type ProblemDetails = Schemas['ProblemDetails'];
 export type UserRef = Schemas['UserRef'];
 export type TeamRef = Schemas['TeamRef'];

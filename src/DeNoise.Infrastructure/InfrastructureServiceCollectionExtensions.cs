@@ -64,6 +64,9 @@ public static class InfrastructureServiceCollectionExtensions
 
         // Ownership, routing, notifications (milestone 3)
         services.AddOptions<NotificationOptions>().Bind(configuration.GetSection(NotificationOptions.Section));
+        // White-label (ADR-19): read by the Api (UI) and the dispatcher (e-mail); validated at start-up on every host.
+        services.AddOptions<DeNoise.Application.Branding.BrandingOptions>().Bind(configuration.GetSection(DeNoise.Application.Branding.BrandingOptions.Section)).ValidateOnStart();
+        services.AddSingleton<Microsoft.Extensions.Options.IValidateOptions<DeNoise.Application.Branding.BrandingOptions>, DeNoise.Application.Branding.BrandingOptionsValidator>();
         services.AddOptions<SmtpOptions>().Bind(configuration.GetSection(SmtpOptions.Section));
         services.AddDeNoiseDataProtection(configuration);
         services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();

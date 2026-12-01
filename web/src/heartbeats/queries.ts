@@ -88,14 +88,14 @@ export function useHeartbeatAction(id: string) {
 }
 
 /** Copyable snippets for the one-time dialog (08 §3.4): curl, PowerShell, GitHub Actions, cron line. */
-export function pingSnippets(pingUrl: string): { label: string; code: string }[] {
+export function pingSnippets(pingUrl: string, productName = 'DeNoise'): { label: string; code: string }[] {
   return [
     { label: 'Shell (end of the job)', code: `curl -fsS --retry 3 ${pingUrl}` },
     { label: 'Shell with start / exit code', code: `curl -fsS -X POST ${pingUrl}/start\n# … your job …\ncurl -fsS -X POST --data-binary @job.log ${pingUrl}/exit/$?` },
     { label: 'PowerShell', code: `Invoke-RestMethod -Method Get -Uri '${pingUrl}' | Out-Null` },
     {
       label: 'GitHub Actions step',
-      code: `- name: DeNoise heartbeat\n  if: success()\n  run: curl -fsS --retry 3 "\${{ secrets.DENOISE_PING_URL }}"\n  # store ${pingUrl.slice(0, pingUrl.lastIndexOf('.'))}.<token> as DENOISE_PING_URL`,
+      code: `- name: ${productName} heartbeat\n  if: success()\n  run: curl -fsS --retry 3 "\${{ secrets.DENOISE_PING_URL }}"\n  # store ${pingUrl.slice(0, pingUrl.lastIndexOf('.'))}.<token> as DENOISE_PING_URL`,
     },
     { label: 'cron line', code: `*/5 * * * * /usr/local/bin/backup.sh && curl -fsS --retry 3 ${pingUrl} > /dev/null` },
   ];

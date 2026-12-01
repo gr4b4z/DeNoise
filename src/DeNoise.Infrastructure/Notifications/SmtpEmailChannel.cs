@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using DeNoise.Application.Branding;
 using DeNoise.Application.Notifications;
 using DeNoise.Domain.Notifications;
 using DeNoise.Domain.Ops;
@@ -26,11 +27,12 @@ public sealed class SmtpOptions
 }
 
 /// <summary>
-/// SMTP e-mail (06 §7): subject <c>[DeNoise][{severity}] {summary} — {resourceName}</c>, plain-text body, <c>Message-ID</c>
+/// SMTP e-mail (06 §7): subject <c>[{product}][{severity}] {summary} — {resourceName}</c>, plain-text body, <c>Message-ID</c>
 /// derived from the outbox id so receivers can deduplicate, <c>References</c> linking updates to the opening mail.
-/// Payload text is rendered as text — never as HTML (AGENTS.md rule 8).
+/// Payload text is rendered as text — never as HTML (AGENTS.md rule 8). <c>{product}</c> is <c>Branding:ProductName</c>, which
+/// is also the sender's display name when <c>Smtp:From</c> carries none (ADR-19).
 /// </summary>
-public sealed class SmtpEmailChannel(IOptions<SmtpOptions> options, ILogger<SmtpEmailChannel> logger) : INotificationChannel
+public sealed class SmtpEmailChannel(IOptions<SmtpOptions> options, IOptions<BrandingOptions> branding, ILogger<SmtpEmailChannel> logger) : INotificationChannel
 {
     public string ChannelType => ChannelTypes.SmtpEmail;
 
@@ -41,7 +43,7 @@ public sealed class SmtpEmailChannel(IOptions<SmtpOptions> options, ILogger<Smtp
         var recipients = destination.Destination.EmailTo ?? [];
         if (recipients.Length == 0) return ChannelResult.Permanent("destination has no recipients");
 
-        var mime = Compose(message, body, recipients, smtp);
+        var mime = Compose(message, body, recipients, smtp, branding.Value.Name);
         try
         {
             using var client = new SmtpClient();
@@ -79,7 +81,7 @@ public sealed class SmtpEmailChannel(IOptions<SmtpOptions> options, ILogger<Smtp
         }
     }
 
-    public static MimeMessage Compose(OutboxMessage message, string body, string[] recipients, SmtpOptions smtp)
+    public static MimeMessage Compose(OutboxMessage message, string body, string[] recipients, SmtpOptions smtp, string product = BrandingOptions.DefaultProductName)
     {
         var model = JsonNode.Parse(body) as JsonObject ?? new JsonObject();
         var episode = model["episode"] as JsonObject;
@@ -88,9 +90,11 @@ public sealed class SmtpEmailChannel(IOptions<SmtpOptions> options, ILogger<Smtp
         var resource = episode?["resource"]?["name"]?.ToString();
 
         var mime = new MimeMessage();
-        mime.From.Add(MailboxAddress.Parse(smtp.From));
+        var from = MailboxAddress.Parse(smtp.From);
+        if (string.IsNullOrWhiteSpace(from.Name)) from.Name = product;
+        mime.From.Add(from);
         foreach (var to in recipients) mime.To.Add(MailboxAddress.Parse(to));
-        mime.Subject = $"[DeNoise][{severity}] {summary}" + (string.IsNullOrEmpty(resource) ? string.Empty : $" — {resource}");
+        mime.Subject = $"[{product}][{severity}] {summary}" + (string.IsNullOrEmpty(resource) ? string.Empty : $" — {resource}");
         mime.MessageId = MessageId(message.OutboxId, smtp.MessageIdDomain);
         mime.Headers.Add("X-DeNoise-Delivery-Id", message.OutboxId.ToString());
         mime.Headers.Add("X-DeNoise-Event", message.Type);
@@ -103,17 +107,17 @@ public sealed class SmtpEmailChannel(IOptions<SmtpOptions> options, ILogger<Smtp
         {
             mime.MessageId = MessageId(opened, smtp.MessageIdDomain);
         }
-        mime.Body = new TextPart("plain") { Text = PlainText(message, model) };
+        mime.Body = new TextPart("plain") { Text = PlainText(message, model, product) };
         return mime;
     }
 
     public static string MessageId(Guid id, string domain) => $"{id:N}@{domain}";
 
-    private static string PlainText(OutboxMessage message, JsonObject model)
+    private static string PlainText(OutboxMessage message, JsonObject model, string product)
     {
         var sb = new StringBuilder();
         var episode = model["episode"] as JsonObject;
-        sb.Append("DeNoise notification: ").AppendLine(message.Type);
+        sb.Append(product).Append(" notification: ").AppendLine(message.Type);
         sb.AppendLine();
         if (episode is not null)
         {
@@ -139,7 +143,7 @@ public sealed class SmtpEmailChannel(IOptions<SmtpOptions> options, ILogger<Smtp
                 sb.Append("Closure: ").Append(closure["reason"]).Append(" (evidence: ").Append(closure["evidence"]).AppendLine(")");
             }
             sb.AppendLine();
-            Line("Open in DeNoise", "url");
+            Line($"Open in {product}", "url");
             Line("Source", "sourceUrl");
             Line("Runbook", "runbookUrl");
         }

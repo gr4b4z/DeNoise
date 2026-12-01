@@ -7,7 +7,8 @@
   --ink: #161a20;
   --ink-2: #5b6472;
   --line: #dde1e6;
-  --accent: #2f6feb;
+  /* White-label (ADR-19): Branding__AccentColor / AccentColorDark set --brand-accent(-dark); severity never changes. */
+  --accent: var(--brand-accent, #2f6feb);
   --sev-critical: #c8102e;
   --sev-high: #d9660d;
   --sev-medium: #b58900;
@@ -36,7 +37,7 @@
     --ink: #e8eaee;
     --ink-2: #9aa3b0;
     --line: #2e343e;
-    --accent: #6ea0ff;
+    --accent: var(--brand-accent-dark, #6ea0ff);
     --sev-critical: #ff5a6e;
     --sev-high: #ff9a3c;
     --sev-medium: #e6c04a;
@@ -55,7 +56,7 @@
   --ink: #e8eaee;
   --ink-2: #9aa3b0;
   --line: #2e343e;
-  --accent: #6ea0ff;
+  --accent: var(--brand-accent-dark, #6ea0ff);
   --sev-critical: #ff5a6e;
   --sev-high: #ff9a3c;
   --sev-medium: #e6c04a;

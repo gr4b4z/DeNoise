@@ -12,6 +12,7 @@ import { FreshnessBar } from '@/components/FreshnessBar';
 import { RealtimeProvider } from '@/realtime/RealtimeProvider';
 import { QUEUE_VIEWS } from '@/api/types';
 import { getDensity, getTheme, setDensity, setTheme, type Density, type Theme } from './preferences';
+import { AppVersion, BrandMark } from './BrandMark';
 
 /** Fixed 240 px rail, work surface, FreshnessBar at the bottom (08 §0 Layout). */
 export function Shell() {
@@ -35,7 +36,9 @@ export function Shell() {
       <div className="grid h-dvh grid-rows-[1fr_auto]">
         <div className="grid min-h-0 grid-cols-[var(--rail-width)_1fr] max-md:grid-cols-1">
           <nav aria-label="Primary" className="flex min-h-0 flex-col border-r border-line bg-surface-2 max-md:hidden">
-            <div className="flex h-11 items-center px-3 text-base font-semibold">{t('app.name')}</div>
+            <div className="flex h-11 min-w-0 items-center px-3 text-base font-semibold" data-testid="rail-brand">
+              <BrandMark />
+            </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
               <RailHeading>{t('nav.views')}</RailHeading>
               <ul className="m-0 list-none p-0">
@@ -167,6 +170,7 @@ export function Shell() {
               >
                 {t('nav.signOut')}
               </button>
+              <AppVersion />
             </div>
           </nav>
           <main className="min-h-0 min-w-0 overflow-hidden bg-bg">

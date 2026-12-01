@@ -58,6 +58,56 @@
         }
       }
     },
+    "/auth/branding": {
+      "get": {
+        "tags": [
+          "Branding"
+        ],
+        "description": "Product name, logo and accent colours from \u0060Branding:*\u0060. Anonymous like \u0060/auth/providers\u0060, because the login page shows them; contains nothing that is not on the page.",
+        "operationId": "GetBranding",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/about": {
+      "get": {
+        "tags": [
+          "Branding"
+        ],
+        "description": "The release tag the running image was built from (\u0060v1.4.0\u0060), or \u0060dev\u0060 for a local build. Signed-in users only.",
+        "operationId": "GetAbout",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AboutResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "pat": []
+          }
+        ]
+      }
+    },
     "/auth/providers": {
       "get": {
         "tags": [
@@ -5995,6 +6045,17 @@
   },
   "components": {
     "schemas": {
+      "AboutResponse": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          }
+        }
+      },
       "AckRequest": {
         "type": "object",
         "properties": {
@@ -6243,6 +6304,38 @@
             "type": "string"
           },
           "requestIp": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "BrandingResponse": {
+        "required": [
+          "productName",
+          "logoUrl",
+          "accentColor",
+          "accentColorDark"
+        ],
+        "type": "object",
+        "properties": {
+          "productName": {
+            "type": "string"
+          },
+          "logoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accentColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accentColorDark": {
             "type": [
               "null",
               "string"
@@ -10932,6 +11025,9 @@
   "tags": [
     {
       "name": "Auth"
+    },
+    {
+      "name": "Branding"
     },
     {
       "name": "Me"

@@ -51,6 +51,12 @@ public sealed record ChangePasswordRequest(string Current, string New);
 public sealed record ProvidersResponse(bool Local, OidcProvider? Oidc, bool SelfServiceReset);
 /// <summary><c>LoginUrl</c> starts the server-side authorization code flow (<c>GET /auth/oidc/start</c>); append <c>?returnTo=</c> with a local path.</summary>
 public sealed record OidcProvider(string DisplayName, string LoginUrl);
+
+/// <summary>White-label settings for the UI (ADR-19). Anonymous: the login page needs them. Accents are <c>#RRGGBB</c> or null (built-in).</summary>
+public sealed record BrandingResponse(string ProductName, string? LogoUrl, string? AccentColor, string? AccentColorDark);
+
+/// <summary>What is running: the release tag the image was built from (<c>v1.4.0</c>), or <c>dev</c> for a local build.</summary>
+public sealed record AboutResponse(string Version);
 public sealed record CsrfResponse(string Token);
 
 public sealed record MeResponse(Guid Id, string Username, string DisplayName, string? Email, IReadOnlyList<string> Roles, IReadOnlyList<string> Scopes,

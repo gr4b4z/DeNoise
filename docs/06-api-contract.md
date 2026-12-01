@@ -83,11 +83,14 @@ POST /auth/change-password          { current, new }   also used for forced chan
 POST /auth/reset/request            { email } → 202 always   (self-service; only when SMTP reset is enabled)
 POST /auth/reset/confirm            { token, new }
 GET  /auth/providers                → { local, oidc: null | { displayName, loginUrl }, selfServiceReset }   UI decides which buttons to show; local=false → break-glass link
+GET  /auth/branding                 → { productName, logoUrl, accentColor, accentColorDark }   anonymous; white-label settings from Branding:* (ADR-19)
 GET  /auth/oidc/start?returnTo=     → 302 to Entra (state, nonce, PKCE S256; sealed state cookie) | 404 when OIDC is off      (M11b)
 GET  /auth/oidc/callback            → 302 to returnTo + session cookie | 302 /login?error=sso on any failure | 404 when off
 GET  /auth/csrf                     → token for mutating requests from the SPA
 ```
 Rate limit: 10 login attempts / min / IP. All auth events audited (`auth.login`, `auth.login_failed`, `auth.locked`, `auth.logout`, `auth.password_changed`, `auth.reset_*`; SSO adds `auth.oidc_refused` with a `reason`, `user.provisioned` and `user.roles_projected`).
+
+`GET /api/v1/about` → `{ version }` (any signed-in user): the release tag the images were built from (`v1.4.0`), or `dev`. Shown at the bottom of the rail (ADR-19).
 
 ### Users and tokens (platform_admin unless noted)
 ```
